@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Grand Liberty IV</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0b1320; font-family: Arial, Helvetica, sans-serif; color: #fff;
+      touch-action: none;
+    }
+    #gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+    /* HUD Superior Esquerdo - Minimapa e Bairro */
+    #hud-left {
+      position: fixed; top: 14px; left: 14px; z-index: 10;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    #minimap {
+      width: 110px; height: 110px; border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.28); background: #0f172a;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    #district {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.18);
+      padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold;
+      letter-spacing: 0.6px; text-align: center;
+    }
+
+    /* HUD Superior Direito - Estrelas, Vida, Dinheiro, Gráfico */
+    #hud-right {
+      position: fixed; top: 14px; right: 14px; z-index: 10;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    }
+    #stars { font-size: 16px; letter-spacing: 2px; color: #94a3b8; text-shadow: 0 2px 4px #000; }
+    #health-bar {
+      width: 130px; height: 8px; border-radius: 99px; background: #334155; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    #health-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ef4444, #22c55e); }
+    #money {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #4ade80; font-weight: bold; font-size: 13px; padding: 4px 10px; border-radius: 6px;
+    }
+    .hud-pills { display: flex; gap: 6px; }
+    .pill-btn {
+      background: rgba(15, 23, 42, 0.85); color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.2); border-radius: 99px;
+      padding: 4px 9px; font-size: 10px; font-weight: bold; cursor: pointer;
+    }
+
+    /* Aviso Ponte Bloqueada */
+    #alert-banner {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(185, 28, 28, 0.92); border: 1px solid #fca5a5;
+      padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: bold;
+      z-index: 20; display: none; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+    }
+
+    /* Joystick Esquerdo */
+    #joystick-zone {
+      position: fixed; bottom: 22px; left: 22px; width: 116px; height: 116px;
+      border-radius: 50%; background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.25); z-index: 15;
+    }
+    #joystick-knob {
+      position: absolute; top: 50%; left: 50%; width: 46px; height: 46px;
+      margin-left: -23px; margin-top: -23px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.45); border: 2px solid #fff;
+      pointer-events: none;
+    }
+
+    /* Botões de Ação Direita */
+    #controls-right {
+      position: fixed; bottom: 22px; right: 20px; z-index: 15;
+      display: grid; grid-template-columns: repeat(3, 56px); gap: 8px;
+    }
+    .act-btn {
+      height: 52px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 10px; font-weight: bold;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .act-btn:active { transform: scale(0.94); filter: brightness(1.25); }
+    .btn-red { background: rgba(185, 28, 28, 0.88); border-color: #f87171; }
+    .btn-green { background: rgba(21, 128, 61, 0.88); border-color: #4ade80; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud-left">
+    <canvas id="minimap" width="110" height="110"></canvas>
+    <div id="district">BROKER DOWNTOWN</div>
+  </div>
+
+  <div id="alert-banner">⚠️ PONTE INTERDITADA — ACESSO BLOQUEADO</div>
+
+  <div id="hud-right">
+    <div id="stars">☆☆☆☆☆</div>
+    <div id="health-bar"><div id="health-fill"></div></div>
+    <div id="money">$ 2,500</div>
+    <div class="hud-pills">
+      <button id="btnQuality" class="pill-btn">GRÁFICO: MÉDIO</button>
+      <div id="fpsCounter" class="pill-btn">60 FPS</div>
+    </div>
+  </div>
+
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <div id="controls-right">
+    <button class="act-btn" id="btnJump">PULAR</button>
+    <button class="act-btn" id="btnVehicle">VEÍCULO</button>
+    <button class="act-btn btn-red" id="btnShoot">ATIRAR</button>
+    <button class="act-btn" id="btnBrake">FREAR</button>
+    <button class="act-btn btn-green" id="btnAccel">ACEL.</button>
+    <button class="act-btn" id="btnWeapon">ARMA</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById("gameCanvas");
+      const alertBanner = document.getElementById("alert-banner");
+      const districtLabel = document.getElementById("district");
+      const btnQuality = document.getElementById("btnQuality");
+      const btnVehicle = document.getElementById("btnVehicle");
+      const fpsCounter = document.getElementById("fpsCounter");
+      const minimap = document.getElementById("minimap");
+      const mCtx = minimap.getContext("2d");
+
+      // Inicialização WebGL segura para mobile (evita tela preta)
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas: canvas,
+          antialias: false,
+          powerPreference: "default"
+        });
+      } catch (e) {
+        alert("Erro ao iniciar WebGL no dispositivo: " + e.message);
+        return;
+      }
+
+      const qualities = [
+        { name: "BAIXO", dpr: 0.75 },
+        { name: "MÉDIO", dpr: 1.0 },
+        { name: "ALTO", dpr: Math.min(window.devicePixelRatio || 1, 1.5) }
+      ];
+      let qIndex = 1;
+
+      function applyQuality() {
+        const q = qualities[qIndex];
+        btnQuality.textContent = "GRÁFICO: " + q.name;
+        renderer.setPixelRatio(q.dpr);
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+      }
+      applyQuality();
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x5b8fb9);
+      scene.fog = new THREE.FogExp2(0x5b8fb9, 0.0022);
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 900);
+
+      // Iluminação leve
+      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.1);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
+      dirLight.position.set(120, 200, 100);
+      scene.add(dirLight);
+
+      // Dimensões do mapa
+      const MAP_HALF = 180;
+      const BRIDGE_LEN = 90;
+      const BRIDGE_WIDTH = 14;
+      const BARRIER_X = MAP_HALF + 48;
+
+      // Chão da ilha / cidade
+      const islandGeo = new THREE.BoxGeometry(MAP_HALF * 2, 4, MAP_HALF * 2);
+      const islandMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      const island = new THREE.Mesh(islandGeo, islandMat);
+      island.position.set(0, -2, 0);
+      scene.add(island);
+
+      // Ruas principais (cruzamento + avenida até a ponte)
+      const roadMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      const roadEW = new THREE.Mesh(new THREE.BoxGeometry(MAP_HALF * 2, 0.12, 16), roadMat);
+      roadEW.position.set(0, 0.06, 0);
+      scene.add(roadEW);
+
+      const roadNS = new THREE.Mesh(new THREE.BoxGeometry(16, 0.12, MAP_HALF * 2), roadMat);
+      roadNS.position.set(0, 0.06, 0);
+      scene.add(roadNS);
+
+      // Faixas amarelas centrais
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      for (let x = -MAP_HALF + 10; x < MAP_HALF - 5; x += 14) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(6, 0.15, 0.4), lineMat);
+        dash.position.set(x, 0.08, 0);
+        scene.add(dash);
+      }
+
+      // OCEANO AO REDOR DO MAPA
+      const oceanGeo = new THREE.PlaneGeometry(2400, 2400);
+      oceanGeo.rotateX(-Math.PI / 2);
+      const oceanMat = new THREE.MeshLambertMaterial({ color: 0x0369a1 });
+      const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+      ocean.position.set(0, -1.8, 0);
+      scene.add(ocean);
+
+      // Muro de contenção / cais na borda da ilha
+      const wallMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+      const wallN = new THREE.Mesh(new THREE.BoxGeometry(MAP_HALF * 2 + 4, 3, 2), wallMat);
+      wallN.position.set(0, -0.5, -MAP_HALF);
+      const wallS = new THREE.Mesh(new THREE.BoxGeometry(MAP_HALF * 2 + 4, 3, 2), wallMat);
+      wallS.position.set(0, -0.5, MAP_HALF);
+      const wallW = new THREE.Mesh(new THREE.BoxGeometry(2, 3, MAP_HALF * 2 + 4), wallMat);
+      wallW.position.set(-MAP_HALF, -0.5, 0);
+      scene.add(wallN, wallS, wallW);
+
+      // PONTE BLOQUEADA NO LADO LESTE (+X)
+      const bridgeGroup = new THREE.Group();
+      const deck = new THREE.Mesh(
+        new THREE.BoxGeometry(BRIDGE_LEN, 1.2, BRIDGE_WIDTH),
+        new THREE.MeshLambertMaterial({ color: 0x1e293b })
+      );
+      deck.position.set(MAP_HALF + BRIDGE_LEN / 2, 0.2, 0);
+      bridgeGroup.add(deck);
+
+      // Guard-rails da ponte
+      const railMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+      const railL = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_LEN, 1.1, 0.5), railMat);
+      railL.position.set(MAP_HALF + BRIDGE_LEN / 2, 1.2, -BRIDGE_WIDTH / 2 + 0.3);
+      const railR = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_LEN, 1.1, 0.5), railMat);
+      railR.position.set(MAP_HALF + BRIDGE_LEN / 2, 1.2, BRIDGE_WIDTH / 2 - 0.3);
+      bridgeGroup.add(railL, railR);
+
+      // Pilares da ponte no oceano
+      const pillarGeo = new THREE.CylinderGeometry(1.1, 1.4, 10, 10);
+      for (let px = MAP_HALF + 18; px <= MAP_HALF + BRIDGE_LEN - 8; px += 26) {
+        const p1 = new THREE.Mesh(pillarGeo, wallMat);
+        p1.position.set(px, -4.5, -4.5);
+        const p2 = new THREE.Mesh(pillarGeo, wallMat);
+        p2.position.set(px, -4.5, 4.5);
+        bridgeGroup.add(p1, p2);
+      }
+
+      // Barreira de bloqueio na ponte (cavaletes + cones)
+      const barYellow = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const barBlack = new THREE.MeshBasicMaterial({ color: 0x111827 });
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.65, BRIDGE_WIDTH - 1.2), barYellow);
+      topBeam.position.set(BARRIER_X, 2.2, 0);
+      const lowBeam = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.65, BRIDGE_WIDTH - 1.2), barBlack);
+      lowBeam.position.set(BARRIER_X, 1.35, 0);
+      bridgeGroup.add(topBeam, lowBeam);
+
+      const coneGeo = new THREE.ConeGeometry(0.45, 1.1, 10);
+      const coneMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+      for (let cz = -4.5; cz <= 4.5; cz += 2.25) {
+        const cone = new THREE.Mesh(coneGeo, coneMat);
+        cone.position.set(BARRIER_X - 4, 1.35, cz);
+        bridgeGroup.add(cone);
+      }
+      scene.add(bridgeGroup);
+
+      // Prédios simples da cidade
+      const buildings = [];
+      const bColors = [0x475569, 0x64748b, 0x334155, 0x1e293b];
+      for (let bx = -140; bx <= 140; bx += 46) {
+        for (let bz = -140; bz <= 140; bz += 46) {
+          if (Math.abs(bx) < 22 || Math.abs(bz) < 22) continue;
+          const h = 18 + ((Math.abs(bx * 7 + bz * 13)) % 38);
+          const bMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(24, h, 24),
+            new THREE.MeshLambertMaterial({ color: bColors[(Math.abs(bx + bz)) % bColors.length] })
+          );
+          bMesh.position.set(bx, h / 2, bz);
+          scene.add(bMesh);
+          buildings.push({ x: bx, z: bz, half: 13 });
+        }
+      }
+
+      // Jogador a pé
+      const playerGroup = new THREE.Group();
+      const bodyMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 1.8, 0.7),
+        new THREE.MeshLambertMaterial({ color: 0x2563eb })
+      );
+      bodyMesh.position.y = 1.4;
+      const headMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.65, 0.65),
+        new THREE.MeshLambertMaterial({ color: 0xfdba74 })
+      );
+      headMesh.position.y = 2.65;
+      playerGroup.add(bodyMesh, headMesh);
+      playerGroup.position.set(0, 0, 0);
+      scene.add(playerGroup);
+
+      // Carro estacionado próximo
+      const carGroup = new THREE.Group();
+      const carChassis = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 1.1, 2.2),
+        new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+      );
+      carChassis.position.y = 0.85;
+      const carCabin = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 0.85, 1.9),
+        new THREE.MeshLambertMaterial({ color: 0x0f172a })
+      );
+      carCabin.position.set(-0.2, 1.75, 0);
+      carGroup.add(carChassis, carCabin);
+      carGroup.position.set(14, 0, 4);
+      scene.add(carGroup);
+
+      // Estado do jogo
+      let inVehicle = false;
+      let heading = 0;
+      let speed = 0;
+      let joyX = 0, joyY = 0;
+      let accelPressed = false, brakePressed = false;
+      let vy = 0, onGround = true;
+
+      // Controles Touch / Joystick
+      const joyZone = document.getElementById("joystick-zone");
+      const joyKnob = document.getElementById("joystick-knob");
+      let joyTouchId = null;
+
+      function updateJoystick(clientX, clientY) {
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width / 2 - 14;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyX = dx / maxR;
+        joyY = dy / maxR;
+      }
+
+      joyZone.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        joyTouchId = t.identifier;
+        updateJoystick(t.clientX, t.clientY);
+      }, { passive: false });
+
+      joyZone.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      function resetJoystick() {
+        joyTouchId = null;
+        joyX = 0;
+        joyY = 0;
+        joyKnob.style.transform = "translate(0px, 0px)";
+      }
+      joyZone.addEventListener("touchend", resetJoystick);
+      joyZone.addEventListener("touchcancel", resetJoystick);
+
+      // Botões
+      btnQuality.addEventListener("click", () => {
+        qIndex = (qIndex + 1) % qualities.length;
+        applyQuality();
+      });
+
+      btnVehicle.addEventListener("click", () => {
+        if (!inVehicle) {
+          const d = playerGroup.position.distanceTo(carGroup.position);
+          if (d < 8) {
+            inVehicle = true;
+            playerGroup.visible = false;
+            btnVehicle.textContent = "SAIR";
+          }
+        } else {
+          inVehicle = false;
+          playerGroup.visible = true;
+          playerGroup.position.copy(carGroup.position).add(new THREE.Vector3(0, 0, 2.8));
+          speed = 0;
+          btnVehicle.textContent = "VEÍCULO";
+        }
+      });
+
+      document.getElementById("btnJump").addEventListener("click", () => {
+        if (!inVehicle && onGround) {
+          vy = 0.36;
+          onGround = false;
+        }
+      });
+
+      const bindHold = (id, setter) => {
+        const el = document.getElementById(id);
+        el.addEventListener("touchstart", (e) => { e.preventDefault(); setter(true); }, { passive: false });
+        el.addEventListener("touchend", () => setter(false));
+        el.addEventListener("mousedown", () => setter(true));
+        el.addEventListener("mouseup", () => setter(false));
+      };
+      bindHold("btnAccel", (v) => accelPressed = v);
+      bindHold("btnBrake", (v) => brakePressed = v);
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        applyQuality();
+      });
+
+      // Colisão com prédios e limites do oceano/ponte
+      function resolveWorldLimits(pos) {
+        // Colisão com prédios
+        for (const b of buildings) {
+          const dx = pos.x - b.x;
+          const dz = pos.z - b.z;
+          if (Math.abs(dx) < b.half && Math.abs(dz) < b.half) {
+            if (Math.abs(dx) > Math.abs(dz)) {
+              pos.x = b.x + Math.sign(dx) * b.half;
+            } else {
+              pos.z = b.z + Math.sign(dz) * b.half;
+            }
+          }
+        }
+
+        // Verifica se está na entrada/pista da ponte Leste (+X)
+        const onBridgeLane = pos.x >= MAP_HALF - 2 && Math.abs(pos.z) <= (BRIDGE_WIDTH / 2 - 1.2);
+        let blocked = false;
+
+        if (onBridgeLane) {
+          districtLabel.textContent = "PONTE EAST BOROUGH (INTERDITADA)";
+          // Limita laterais da ponte
+          const maxBridgeZ = BRIDGE_WIDTH / 2 - 1.3;
+          if (pos.z > maxBridgeZ) pos.z = maxBridgeZ;
+          if (pos.z < -maxBridgeZ) pos.z = -maxBridgeZ;
+
+          // Bloqueia na barreira da ponte
+          if (pos.x > BARRIER_X - 2.2) {
+            pos.x = BARRIER_X - 2.2;
+            speed = 0;
+            blocked = true;
+          }
+        } else {
+          districtLabel.textContent = pos.x > MAP_HALF - 25 ? "COSTA LESTE • OCEANO" : "BROKER DOWNTOWN";
+          // Limite da ilha antes de cair no oceano
+          const limit = MAP_HALF - 2.0;
+          if (pos.x > limit) { pos.x = limit; speed = 0; }
+          if (pos.x < -limit) { pos.x = -limit; speed = 0; }
+          if (pos.z > limit) { pos.z = limit; speed = 0; }
+          if (pos.z < -limit) { pos.z = -limit; speed = 0; }
+        }
+
+        alertBanner.style.display = blocked ? "block" : "none";
+      }
+
+      // Minimapa 2D
+      function drawMinimap(activePos) {
+        mCtx.fillStyle = "#0369a1"; // Oceano no minimapa
+        mCtx.fillRect(0, 0, 110, 110);
+
+        // Ilha
+        mCtx.fillStyle = "#334155";
+        mCtx.fillRect(16, 16, 70, 70);
+
+        // Ruas
+        mCtx.fillStyle = "#0f172a";
+        mCtx.fillRect(16, 49, 70, 4);
+        mCtx.fillRect(49, 16, 4, 70);
+
+        // Ponte + Bloqueio vermelho
+        mCtx.fillStyle = "#475569";
+        mCtx.fillRect(86, 49, 18, 4);
+        mCtx.fillStyle = "#ef4444";
+        mCtx.fillRect(96, 47, 3, 8);
+
+        // Jogador
+        const mx = 51 + (activePos.x / MAP_HALF) * 35;
+        const mz = 51 + (activePos.z / MAP_HALF) * 35;
+        mCtx.fillStyle = "#facc15";
+        mCtx.beginPath();
+        mCtx.arc(mx, mz, 3.2, 0, Math.PI * 2);
+        mCtx.fill();
+      }
+
+      let lastTime = performance.now();
+      let frames = 0, fpsTimer = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        frames++;
+        fpsTimer += dt;
+        if (fpsTimer >= 0.5) {
+          fpsCounter.textContent = Math.round(frames / fpsTimer) + " FPS";
+          frames = 0;
+          fpsTimer = 0;
+        }
+
+        // Ondulação sutil do oceano
+        ocean.position.y = -1.8 + Math.sin(now * 0.002) * 0.14;
+
+        const activeObj = inVehicle ? carGroup : playerGroup;
+
+        if (inVehicle) {
+          const throttle = accelPressed ? 1 : (joyY < -0.2 ? -joyY : 0);
+          const reverse = brakePressed ? 1 : (joyY > 0.2 ? joyY : 0);
+          speed += (throttle * 42 - reverse * 30) * dt;
+          speed *= 0.96;
+          if (Math.abs(speed) > 0.2) {
+            heading -= joyX * 2.4 * dt * Math.sign(speed);
+          }
+          carGroup.rotation.y = heading;
+          carGroup.position.x += Math.cos(heading) * speed * dt;
+          carGroup.position.z -= Math.sin(heading) * speed * dt;
+        } else {
+          const moveMag = Math.hypot(joyX, joyY);
+          if (moveMag > 0.12) {
+            heading = Math.atan2(-joyY, joyX);
+            playerGroup.rotation.y = heading;
+            const walkSpeed = 14;
+            playerGroup.position.x += Math.cos(heading) * walkSpeed * moveMag * dt;
+            playerGroup.position.z -= Math.sin(heading) * walkSpeed * moveMag * dt;
+          }
+          if (!onGround) {
+            playerGroup.position.y += vy;
+            vy -= 0.022;
+            if (playerGroup.position.y <= 0) {
+              playerGroup.position.y = 0;
+              vy = 0;
+              onGround = true;
+            }
+          }
+        }
+
+        resolveWorldLimits(activeObj.position);
+
+        // Câmera seguindo o jogador/carro
+        const camDist = inVehicle ? 14 : 10;
+        const camHeight = inVehicle ? 6.5 : 5.2;
+        const targetCamX = activeObj.position.x - Math.cos(heading) * camDist;
+        const targetCamZ = activeObj.position.z + Math.sin(heading) * camDist;
+
+        camera.position.x += (targetCamX - camera.position.x) * 0.14;
+        camera.position.z += (targetCamZ - camera.position.z) * 0.14;
+        camera.position.y += (activeObj.position.y + camHeight - camera.position.y) * 0.14;
+        camera.lookAt(activeObj.position.x, activeObj.position.y + 1.8, activeObj.position.z);
+
+        drawMinimap(activeObj.position);
+        renderer.render(scene, camera);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
